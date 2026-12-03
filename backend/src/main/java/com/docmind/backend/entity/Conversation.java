@@ -64,4 +64,6 @@ public class Conversation {
 	public Instant getCreatedAt() { return createdAt; }
 	public Instant getUpdatedAt() { return updatedAt; }
 	public List<ChatMessage> getMessages() { return messages; }
+	public void setTitle(String title) { this.title = title; }
+	public void touch() { this.updatedAt = Instant.now(); }
 }

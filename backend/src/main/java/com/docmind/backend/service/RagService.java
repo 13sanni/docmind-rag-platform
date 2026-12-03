@@ -4,6 +4,8 @@ import com.docmind.backend.dto.ChatRequest;
 import com.docmind.backend.dto.ChatResponse;
 import com.docmind.backend.dto.SearchRequest;
 import com.docmind.backend.entity.User;
+import com.docmind.backend.entity.Conversation;
+import com.docmind.backend.entity.MessageType;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,15 +21,25 @@ public class RagService {
 			+ "Cite supporting excerpts using their [S#] labels.";
 	private final SemanticSearchService search;
 	private final ChatClient chatClient;
+	private final ConversationService conversations;
 
-	public RagService(SemanticSearchService search, ChatClient.Builder builder) {
+	public RagService(SemanticSearchService search, ChatClient.Builder builder, ConversationService conversations) {
 		this.search = search;
 		this.chatClient = builder.build();
+		this.conversations = conversations;
 	}
 
 	public ChatResponse answer(ChatRequest request, User user) {
+		Conversation conversation = request.conversationId() == null || request.conversationId().isBlank()
+				? conversations.create(user, titleFrom(request.question()))
+				: conversations.owned(request.conversationId(), user);
+		conversations.append(conversation.getId(), user, MessageType.USER, request.question());
 		var passages = search.search(new SearchRequest(request.question(), 5), user);
-		if (passages.isEmpty()) return new ChatResponse("I could not find relevant information in your documents.", List.of());
+		if (passages.isEmpty()) {
+			String answer = "I could not find relevant information in your documents.";
+			conversations.append(conversation.getId(), user, MessageType.ASSISTANT, answer);
+			return new ChatResponse(answer, List.of(), conversation.getId());
+		}
 		String context = java.util.stream.IntStream.range(0, passages.size())
 				.mapToObj(i -> "[S" + (i + 1) + "] " + passages.get(i).content())
 				.collect(java.util.stream.Collectors.joining("\n\n"));
@@ -38,9 +50,15 @@ public class RagService {
 			if (answer == null || answer.isBlank()) throw new IllegalStateException("Empty model response");
 			var citations = passages.stream().map(p -> new ChatResponse.SourceCitation(
 					p.documentId().toString(), p.filename(), p.chunkIndex())).toList();
-			return new ChatResponse(answer, citations);
+			conversations.append(conversation.getId(), user, MessageType.ASSISTANT, answer);
+			return new ChatResponse(answer, citations, conversation.getId());
 		} catch (Exception ex) {
 			throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The answer service is temporarily unavailable");
 		}
+	}
+
+	private String titleFrom(String question) {
+		String normalized = question.strip().replaceAll("\\s+", " ");
+		return normalized.length() <= 80 ? normalized : normalized.substring(0, 77) + "...";
 	}
 }
