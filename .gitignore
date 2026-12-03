@@ -1,0 +1,24 @@
+# Java / Maven
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Frontend
+frontend/**/node_modules/
+frontend/**/dist/
+frontend/**/.vite/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+**/application-local.*
+
+# OS files
+.DS_Store
+Thumbs.db
