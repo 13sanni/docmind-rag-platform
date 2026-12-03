@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
 
 import java.io.IOException;
 import java.util.List;
@@ -23,10 +25,11 @@ public class DocumentProcessingService {
 	private final DocumentParser parser;
 	private final TextChunker chunker;
 	private final DocumentChunkRepository chunks;
+	private final VectorStore vectorStore;
 
 	public DocumentProcessingService(DocumentMetadataRepository documents, DocumentStorageService storage,
-			DocumentParser parser, TextChunker chunker, DocumentChunkRepository chunks) {
-		this.documents = documents; this.storage = storage; this.parser = parser; this.chunker = chunker; this.chunks = chunks;
+			DocumentParser parser, TextChunker chunker, DocumentChunkRepository chunks, VectorStore vectorStore) {
+		this.documents = documents; this.storage = storage; this.parser = parser; this.chunker = chunker; this.chunks = chunks; this.vectorStore = vectorStore;
 	}
 
 	@Transactional(noRollbackFor = DocumentProcessingException.class)
@@ -41,6 +44,12 @@ public class DocumentProcessingService {
 			this.chunks.deleteByDocument_Id(id);
 			this.chunks.saveAll(java.util.stream.IntStream.range(0, chunks.size())
 					.mapToObj(index -> new DocumentChunk(document, index, chunks.get(index))).toList());
+			var vectorDocuments = java.util.stream.IntStream.range(0, chunks.size()).mapToObj(index ->
+				new Document(id + ":" + index, chunks.get(index), java.util.Map.of(
+						"documentId", id.toString(), "userId", document.getUser().getId(),
+						"filename", document.getFilename(), "chunkIndex", index)))
+				.toList();
+			vectorStore.add(vectorDocuments);
 			document.setTotalPages(1);
 			document.setTotalChunks(chunks.size());
 			document.setStatus(DocumentStatus.INDEXED);

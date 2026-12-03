@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.ai.vectorstore.VectorStore;
+import com.docmind.backend.repository.DocumentChunkRepository;
 
 import java.io.IOException;
 import java.util.List;
@@ -24,11 +26,14 @@ public class DocumentService {
 	private final DocumentMetadataRepository documents;
 	private final DocumentStorageService storage;
 	private final DocumentProcessingService processing;
+	private final DocumentChunkRepository chunks;
+	private final VectorStore vectorStore;
 	private final long maxBytes;
 
 	public DocumentService(DocumentMetadataRepository documents, DocumentStorageService storage, DocumentProcessingService processing,
+			DocumentChunkRepository chunks, VectorStore vectorStore,
 			@Value("${app.document-max-size:26214400}") long maxBytes) {
-		this.documents = documents; this.storage = storage; this.processing = processing; this.maxBytes = maxBytes;
+		this.documents = documents; this.storage = storage; this.processing = processing; this.chunks = chunks; this.vectorStore = vectorStore; this.maxBytes = maxBytes;
 	}
 
 	public DocumentResponse upload(MultipartFile file, User owner) {
@@ -63,6 +68,9 @@ public class DocumentService {
 	@Transactional
 	public void delete(UUID id, User owner) {
 		var document = findOwned(id, owner);
+		var chunkIds = chunks.findByDocument_IdOrderByChunkIndexAsc(id).stream()
+				.map(chunk -> id + ":" + chunk.getChunkIndex()).toList();
+		if (!chunkIds.isEmpty()) vectorStore.delete(chunkIds);
 		try { storage.delete(document.getStorageKey()); }
 		catch (IOException ex) { throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to remove stored document"); }
 		documents.delete(document);

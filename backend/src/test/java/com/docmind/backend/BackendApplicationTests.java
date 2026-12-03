@@ -9,7 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 		"spring.datasource.username=sa",
 		"spring.datasource.password=",
 		"spring.jpa.hibernate.ddl-auto=create-drop",
-		"JWT_SECRET=unit-test-secret-with-at-least-32-bytes-long"
+		"JWT_SECRET=unit-test-secret-with-at-least-32-bytes-long",
+		"spring.ai.openai.api-key=test-key-not-used"
 })
 class BackendApplicationTests {
 
