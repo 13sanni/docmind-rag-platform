@@ -1,0 +1,7 @@
+package com.docmind.backend.dto;
+
+import java.util.List;
+
+public record ChatResponse(String answer, List<SourceCitation> sources) {
+	public record SourceCitation(String documentId, String filename, Integer chunkIndex) { }
+}
