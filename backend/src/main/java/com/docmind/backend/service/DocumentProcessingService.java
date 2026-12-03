@@ -55,6 +55,14 @@ public class DocumentProcessingService {
 			document.setStatus(DocumentStatus.INDEXED);
 			return chunks;
 		} catch (Exception ex) {
+			try {
+				var persistedChunkIds = this.chunks.findByDocument_IdOrderByChunkIndexAsc(id).stream()
+						.map(chunk -> id + ":" + chunk.getChunkIndex()).toList();
+				if (!persistedChunkIds.isEmpty()) vectorStore.delete(persistedChunkIds);
+			} catch (Exception cleanupError) {
+				log.error("Vector cleanup failed for document {}", id, cleanupError);
+			}
+			this.chunks.deleteByDocument_Id(id);
 			document.setStatus(DocumentStatus.FAILED);
 			document.setErrorMessage("Document processing failed");
 			log.warn("Document processing failed for id {}: {}", id, ex.toString());

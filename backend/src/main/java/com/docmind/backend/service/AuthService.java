@@ -12,6 +12,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @Service
 public class AuthService {
@@ -30,7 +31,12 @@ public class AuthService {
 		String email = request.email().trim().toLowerCase(java.util.Locale.ROOT);
 		if (users.existsByUsername(username) || users.existsByEmail(email))
 			throw new DuplicateAccountException();
-		User user = users.save(new User(username, passwords.encode(request.password()), email, Role.USER));
+		User user;
+		try {
+			user = users.saveAndFlush(new User(username, passwords.encode(request.password()), email, Role.USER));
+		} catch (DataIntegrityViolationException ex) {
+			throw new DuplicateAccountException();
+		}
 		return response(user);
 	}
 

@@ -13,6 +13,10 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.ai.vectorstore.VectorStore;
 import com.docmind.backend.repository.DocumentChunkRepository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.List;
@@ -22,6 +26,7 @@ import java.util.UUID;
 
 @Service
 public class DocumentService {
+	private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
 	private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "docx", "txt", "md", "csv");
 	private final DocumentMetadataRepository documents;
 	private final DocumentStorageService storage;
@@ -70,10 +75,18 @@ public class DocumentService {
 		var document = findOwned(id, owner);
 		var chunkIds = chunks.findByDocument_IdOrderByChunkIndexAsc(id).stream()
 				.map(chunk -> id + ":" + chunk.getChunkIndex()).toList();
-		if (!chunkIds.isEmpty()) vectorStore.delete(chunkIds);
-		try { storage.delete(document.getStorageKey()); }
-		catch (IOException ex) { throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to remove stored document"); }
+		chunks.deleteByDocument_Id(id);
 		documents.delete(document);
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override public void afterCommit() {
+				try {
+					if (!chunkIds.isEmpty()) vectorStore.delete(chunkIds);
+					storage.delete(document.getStorageKey());
+				} catch (Exception ex) {
+					log.error("Cleanup failed after deleting document {}", id, ex);
+				}
+			}
+		});
 	}
 
 	private DocumentMetadata findOwned(UUID id, User owner) {
