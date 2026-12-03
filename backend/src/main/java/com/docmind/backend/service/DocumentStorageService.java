@@ -27,5 +27,10 @@ public class DocumentStorageService {
 		if (!target.getParent().equals(root)) throw new IOException("Invalid storage key");
 		Files.deleteIfExists(target);
 	}
+	public java.io.InputStream open(String key) throws IOException {
+		Path target = root.resolve(key).normalize();
+		if (!target.getParent().equals(root)) throw new IOException("Invalid storage key");
+		return Files.newInputStream(target);
+	}
 	public String newKey() { return UUID.randomUUID().toString(); }
 }

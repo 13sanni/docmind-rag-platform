@@ -23,14 +23,14 @@ public class DocumentService {
 	private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "docx", "txt", "md", "csv");
 	private final DocumentMetadataRepository documents;
 	private final DocumentStorageService storage;
+	private final DocumentProcessingService processing;
 	private final long maxBytes;
 
-	public DocumentService(DocumentMetadataRepository documents, DocumentStorageService storage,
+	public DocumentService(DocumentMetadataRepository documents, DocumentStorageService storage, DocumentProcessingService processing,
 			@Value("${app.document-max-size:26214400}") long maxBytes) {
-		this.documents = documents; this.storage = storage; this.maxBytes = maxBytes;
+		this.documents = documents; this.storage = storage; this.processing = processing; this.maxBytes = maxBytes;
 	}
 
-	@Transactional
 	public DocumentResponse upload(MultipartFile file, User owner) {
 		if (file == null || file.isEmpty() || file.getOriginalFilename() == null)
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A non-empty file is required");
@@ -41,14 +41,17 @@ public class DocumentService {
 		if (filename.isBlank() || !ALLOWED_EXTENSIONS.contains(extension))
 			throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported document type");
 		String key = storage.newKey();
+		DocumentMetadata saved;
 		try {
 			storage.store(key, file);
 			var document = new DocumentMetadata(filename, safeContentType(file.getContentType()), file.getSize(), owner, key);
-			return toResponse(documents.save(document));
+			saved = documents.saveAndFlush(document);
 		} catch (IOException | RuntimeException ex) {
 			try { storage.delete(key); } catch (IOException ignored) { }
 			throw ex instanceof RuntimeException runtime ? runtime : new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to store document");
 		}
+		processing.process(saved.getId());
+		return toResponse(saved);
 	}
 
 	@Transactional(readOnly = true)
@@ -60,9 +63,9 @@ public class DocumentService {
 	@Transactional
 	public void delete(UUID id, User owner) {
 		var document = findOwned(id, owner);
-		documents.delete(document);
 		try { storage.delete(document.getStorageKey()); }
 		catch (IOException ex) { throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to remove stored document"); }
+		documents.delete(document);
 	}
 
 	private DocumentMetadata findOwned(UUID id, User owner) {

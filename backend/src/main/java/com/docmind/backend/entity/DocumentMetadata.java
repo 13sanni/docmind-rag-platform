@@ -89,4 +89,8 @@ public class DocumentMetadata {
 	public Instant getUpdatedAt() { return updatedAt; }
 	public User getUser() { return user; }
 	public String getStorageKey() { return storageKey; }
+	public void setStatus(DocumentStatus status) { this.status = status; }
+	public void setTotalPages(Integer totalPages) { this.totalPages = totalPages; }
+	public void setTotalChunks(Integer totalChunks) { this.totalChunks = totalChunks; }
+	public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
 }
