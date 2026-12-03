@@ -43,6 +43,9 @@ public class DocumentMetadata {
 	@Column(length = 1000)
 	private String errorMessage;
 
+	@Column(nullable = false, unique = true, length = 36)
+	private String storageKey;
+
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -56,11 +59,12 @@ public class DocumentMetadata {
 	protected DocumentMetadata() {
 	}
 
-	public DocumentMetadata(String filename, String contentType, long fileSize, User user) {
+	public DocumentMetadata(String filename, String contentType, long fileSize, User user, String storageKey) {
 		this.filename = filename;
 		this.contentType = contentType;
 		this.fileSize = fileSize;
 		this.user = user;
+		this.storageKey = storageKey;
 	}
 
 	@PrePersist
@@ -84,4 +88,5 @@ public class DocumentMetadata {
 	public Instant getCreatedAt() { return createdAt; }
 	public Instant getUpdatedAt() { return updatedAt; }
 	public User getUser() { return user; }
+	public String getStorageKey() { return storageKey; }
 }

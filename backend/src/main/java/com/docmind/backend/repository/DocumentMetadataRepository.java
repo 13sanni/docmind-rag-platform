@@ -12,4 +12,5 @@ public interface DocumentMetadataRepository extends JpaRepository<DocumentMetada
 	List<DocumentMetadata> findByStatus(DocumentStatus status);
 	List<DocumentMetadata> findByUser_IdOrderByCreatedAtDesc(Long userId);
 	Optional<DocumentMetadata> findByIdAndUser_Id(UUID id, Long userId);
+	long deleteByIdAndUser_Id(UUID id, Long userId);
 }
